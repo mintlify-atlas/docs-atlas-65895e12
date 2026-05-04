@@ -1,0 +1,53 @@
+---
+title: "Claude Code feature compatibility with deepclaude"
+description: "Which Claude Code features work fully with DeepSeek V4 Pro, which are degraded, and when to switch back to Anthropic for complex reasoning tasks."
+---
+
+deepclaude works with the vast majority of Claude Code features because DeepSeek exposes an Anthropic-compatible API. A small number of features depend on Anthropic-specific capabilities not available through the compatibility layer.
+
+## What works
+
+All of these features function identically to standard Claude Code:
+
+| Feature | Status |
+|---|---|
+| File reading, writing, editing (Read/Write/Edit tools) | Full support |
+| Bash/PowerShell execution | Full support |
+| Glob and Grep search | Full support |
+| Multi-step autonomous tool loops | Full support |
+| Subagent spawning | Full support |
+| Git operations | Full support |
+| Project initialization (`/init`) | Full support |
+| Thinking mode | Full support (enabled via `CLAUDE_CODE_EFFORT_LEVEL=max`) |
+
+## What doesn't work or is degraded
+
+| Feature | Status | Reason |
+|---|---|---|
+| Image / vision input | Not supported | DeepSeek's Anthropic-compatible endpoint does not accept images |
+| MCP server tools | Not supported | Not passed through the compatibility layer |
+| Parallel tool use | Degraded | DeepSeek supports up to 128 parallel tool calls, but Claude Code sends tools sequentially by default |
+| Anthropic `cache_control` | Ignored | DeepSeek uses its own automatic caching; explicit `cache_control` headers have no effect |
+
+## Intelligence difference
+
+DeepSeek V4 Pro scores **96.4% on LiveCodeBench**.
+
+- **Routine tasks (~80% of coding work):** DeepSeek V4 Pro is comparable to Claude Opus — refactoring, test writing, bug fixes, code generation.
+- **Complex reasoning (~20%):** Claude Opus performs better on tasks requiring deep multi-step reasoning or nuanced judgment.
+
+<Tip>
+  Run `deepclaude -b anthropic` or type `/anthropic` mid-session when you hit a hard problem. Switch back with `/deepseek` once it's solved. You only pay Anthropic rates for those specific requests.
+</Tip>
+
+## DeepSeek's automatic context caching
+
+DeepSeek caches the system prompt and file context automatically after the first request in a session:
+
+| Token type | Price per million |
+|---|---|
+| Input (uncached) | $0.44 |
+| Cache hit | $0.004 |
+| Output | $0.87 |
+
+This makes long agentic loops with many tool calls very cheap — the cache hit rate is ~110x cheaper than uncached input. Anthropic's explicit `cache_control` markers are not needed and are ignored.

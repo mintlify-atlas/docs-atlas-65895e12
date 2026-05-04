@@ -1,0 +1,190 @@
+---
+title: "Install deepclaude on any platform"
+description: "Step-by-step installation guide for deepclaude on macOS, Linux, and Windows, including PATH setup and environment variable configuration."
+---
+
+deepclaude is a shell script (Bash for macOS/Linux, PowerShell for Windows) that wraps the `claude` CLI. Installation means cloning the repo, making the script executable, and placing it on your `PATH`. There is no package to install and no build step.
+
+## Prerequisites
+
+Before installing deepclaude, make sure you have the following:
+
+- **Claude Code** — the `claude` CLI must be installed and accessible. Install it from [claude.ai/code](https://claude.ai/code).
+- **An API key** — at minimum, a `DEEPSEEK_API_KEY` from [platform.deepseek.com](https://platform.deepseek.com). Keys for OpenRouter and Fireworks AI are optional.
+
+<Note>
+Node.js 18 or later is only required if you use `--remote` mode. Standard local sessions do not need Node.js.
+</Note>
+
+## macOS and Linux
+
+Clone the repository and create a symlink in `/usr/local/bin` so `deepclaude` is available in every terminal:
+
+```bash
+git clone https://github.com/aattaran/deepclaude.git
+cd deepclaude
+chmod +x deepclaude.sh
+sudo ln -s "$(pwd)/deepclaude.sh" /usr/local/bin/deepclaude
+```
+
+The symlink points at your cloned copy. When you pull updates, they take effect immediately — no reinstall needed.
+
+If you prefer not to use `sudo`, copy the script to any directory already on your `PATH`:
+
+```bash
+cp deepclaude.sh ~/.local/bin/deepclaude
+chmod +x ~/.local/bin/deepclaude
+```
+
+## Windows
+
+On Windows, deepclaude runs as a PowerShell script. Open PowerShell as your normal user (not Administrator) and run:
+
+```powershell
+git clone https://github.com/aattaran/deepclaude.git
+cd deepclaude
+```
+
+Then copy the script to a directory on your `PATH`, or add the repo directory to `PATH` directly:
+
+<CodeGroup>
+
+```powershell Copy to PATH directory
+Copy-Item deepclaude.ps1 "$env:USERPROFILE\.local\bin\deepclaude.ps1"
+```
+
+```powershell Add repo to PATH
+setx PATH "$env:PATH;C:\path\to\deepclaude"
+```
+
+</CodeGroup>
+
+If your system prevents running unsigned scripts, set the execution policy for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+`RemoteSigned` allows locally created scripts to run without requiring a digital signature.
+
+## Setting API keys
+
+deepclaude reads API keys from environment variables. Set them persistently so they are available in every new terminal session.
+
+### DeepSeek (required for the default backend)
+
+<CodeGroup>
+
+```bash macOS / Linux
+echo 'export DEEPSEEK_API_KEY="sk-your-key-here"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+```powershell Windows
+setx DEEPSEEK_API_KEY "sk-your-key-here"
+```
+
+</CodeGroup>
+
+### OpenRouter (optional)
+
+<CodeGroup>
+
+```bash macOS / Linux
+echo 'export OPENROUTER_API_KEY="sk-or-your-key-here"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+```powershell Windows
+setx OPENROUTER_API_KEY "sk-or-your-key-here"
+```
+
+</CodeGroup>
+
+### Fireworks AI (optional)
+
+<CodeGroup>
+
+```bash macOS / Linux
+echo 'export FIREWORKS_API_KEY="fw_your-key-here"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+```powershell Windows
+setx FIREWORKS_API_KEY "fw_your-key-here"
+```
+
+</CodeGroup>
+
+### Changing the default backend (optional)
+
+By default, deepclaude uses DeepSeek (`ds`). To change the default to OpenRouter or Fireworks AI, set `CHEAPCLAUDE_DEFAULT_BACKEND`:
+
+<CodeGroup>
+
+```bash macOS / Linux
+echo 'export CHEAPCLAUDE_DEFAULT_BACKEND="or"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+```powershell Windows
+setx CHEAPCLAUDE_DEFAULT_BACKEND "or"
+```
+
+</CodeGroup>
+
+Accepted values are `ds` (DeepSeek), `or` (OpenRouter), `fw` (Fireworks AI), and `anthropic`.
+
+## Verifying the installation
+
+Run the status command to confirm that deepclaude is on your `PATH` and that your API keys are detected:
+
+```bash
+deepclaude --status
+```
+
+The output lists every key and shows which backends are ready to use:
+
+```
+  deepclaude — Backend Status
+  ============================
+
+  Keys:
+    DEEPSEEK_API_KEY:    set (****a1b2)
+    OPENROUTER_API_KEY:  MISSING
+    FIREWORKS_API_KEY:   MISSING
+
+  Backends:
+    deepclaude                  # DeepSeek V4 Pro (default)
+    deepclaude -b or            # OpenRouter (cheapest)
+    deepclaude -b fw            # Fireworks AI (fastest)
+    deepclaude -b anthropic     # Normal Claude Code
+    deepclaude --remote         # Remote control + DeepSeek
+    deepclaude --remote -b or   # Remote control + OpenRouter
+```
+
+<Check>
+Installation is complete when `DEEPSEEK_API_KEY` (or your chosen backend's key) shows `set (****xxxx)` and running `deepclaude` opens a Claude Code session.
+</Check>
+
+## Uninstalling
+
+Remove the symlink or copied file to uninstall:
+
+<CodeGroup>
+
+```bash macOS / Linux (symlink)
+sudo rm /usr/local/bin/deepclaude
+```
+
+```bash macOS / Linux (copy)
+rm ~/.local/bin/deepclaude
+```
+
+```powershell Windows
+Remove-Item "$env:USERPROFILE\.local\bin\deepclaude.ps1"
+```
+
+</CodeGroup>
+
+Your API keys and the cloned repository are unaffected. Remove those separately if you no longer need them.

@@ -1,0 +1,100 @@
+---
+title: "Fireworks AI backend"
+description: "Run deepclaude with Fireworks AI for the fastest DeepSeek V4 Pro inference — US servers, higher pricing, best for latency-sensitive workflows."
+---
+
+Fireworks AI provides the fastest DeepSeek V4 Pro inference of any backend deepclaude supports. Fireworks runs on US-based infrastructure optimized for throughput and low time-to-first-byte. The trade-off is cost: at $1.74/M input and $3.48/M output, Fireworks is roughly 4x more expensive than DeepSeek direct or OpenRouter. Use it when inference speed is the priority and token cost is secondary.
+
+## API endpoint and model
+
+deepclaude connects to:
+
+```
+https://api.fireworks.ai/inference
+```
+
+Fireworks uses a single model name for all Claude Code tiers — Opus, Sonnet, Haiku, and subagents all use the same model:
+
+| Claude Code tier | Model used |
+|---|---|
+| Opus (main tasks) | `accounts/fireworks/models/deepseek-v4-pro` |
+| Sonnet | `accounts/fireworks/models/deepseek-v4-pro` |
+| Haiku (subagents) | `accounts/fireworks/models/deepseek-v4-pro` |
+| Subagent model | `accounts/fireworks/models/deepseek-v4-pro` |
+
+## API key setup
+
+<Steps>
+  <Step title="Get a Fireworks API key">
+    Sign up at [fireworks.ai](https://fireworks.ai), add credit to your account, and copy your API key. Fireworks keys begin with `fw_`.
+  </Step>
+  <Step title="Set the environment variable">
+    <CodeGroup>
+
+    ```powershell Windows
+    setx FIREWORKS_API_KEY "fw_your-key-here"
+    ```
+
+    ```bash macOS/Linux
+    echo 'export FIREWORKS_API_KEY="fw_your-key-here"' >> ~/.bashrc
+    source ~/.bashrc
+    ```
+
+    </CodeGroup>
+  </Step>
+  <Step title="Verify the key is set">
+    ```bash
+    deepclaude --status
+    ```
+    You should see `FIREWORKS_API_KEY: set (****xxxx)` in the output.
+  </Step>
+</Steps>
+
+## Pricing
+
+| Token type | Price per million |
+|---|---|
+| Input | $1.74 |
+| Output | $3.48 |
+
+Fireworks costs 4x more than DeepSeek direct ($0.44/M input) and OpenRouter ($0.44/M input). There is no session-level context caching discount.
+
+<Warning>
+At $3.48/M output, a heavy session with Fireworks can cost significantly more than the same session on DeepSeek or OpenRouter. Run `deepclaude --cost` to see the full pricing comparison before committing to Fireworks for a long task.
+</Warning>
+
+## Authentication
+
+Fireworks uses Bearer token authentication. deepclaude sets this automatically when the Fireworks backend is active:
+
+```
+Authorization: Bearer <your-FIREWORKS_API_KEY>
+```
+
+You don't need to configure anything manually.
+
+## How to use
+
+```bash
+deepclaude --backend fw
+```
+
+To set Fireworks as your default:
+
+```bash
+export CHEAPCLAUDE_DEFAULT_BACKEND=fw   # macOS/Linux
+setx CHEAPCLAUDE_DEFAULT_BACKEND "fw"   # Windows
+```
+
+## When to choose Fireworks
+
+<Tip>
+Fireworks is the right backend when you need the fastest possible response times and are willing to pay the premium. It's also a good option for benchmarking — run `deepclaude --benchmark` to compare actual latency across all three backends from your network.
+</Tip>
+
+- **Fastest inference is the priority** — Fireworks consistently delivers the lowest time-to-first-byte across backends.
+- **You're running time-sensitive interactive sessions** — when you're actively waiting on each response and iteration speed matters.
+- **Token cost doesn't matter for the task** — short, high-value tasks where the speed gain outweighs the 4x cost premium.
+- **US server proximity** — Fireworks runs on US infrastructure, which gives better latency than DeepSeek direct from the US or EU.
+
+For cost-sensitive or long-running agent loops, DeepSeek direct with automatic context caching is a better choice. Use `deepclaude --benchmark` to measure real latency from your location before deciding.

@@ -1,0 +1,69 @@
+---
+title: "deepclaude environment variable reference"
+description: "All environment variables deepclaude reads and sets — API keys for each backend, the default backend override, and the Claude Code model and endpoint variables."
+---
+
+deepclaude reads API keys you set and writes Claude Code's model and endpoint variables per-session. Variables set by deepclaude are scoped to the process — your shell's original values are restored when Claude Code exits.
+
+## Variables you set
+
+These are read by deepclaude at startup.
+
+| Variable | Required | Description |
+|---|---|---|
+| `DEEPSEEK_API_KEY` | Required for `ds` backend | API key from [platform.deepseek.com](https://platform.deepseek.com) |
+| `OPENROUTER_API_KEY` | Required for `or` backend | API key from openrouter.ai |
+| `FIREWORKS_API_KEY` | Required for `fw` backend | API key from fireworks.ai |
+| `CHEAPCLAUDE_DEFAULT_BACKEND` | Optional | Default backend when `--backend` is not specified. Defaults to `ds`. |
+
+<CodeGroup>
+```bash macOS/Linux
+export DEEPSEEK_API_KEY="sk-your-key"
+export OPENROUTER_API_KEY="sk-or-your-key"
+export FIREWORKS_API_KEY="fw_your-key"
+export CHEAPCLAUDE_DEFAULT_BACKEND="or"   # optional: change default backend
+```
+
+```powershell Windows
+setx DEEPSEEK_API_KEY "sk-your-key"
+setx OPENROUTER_API_KEY "sk-or-your-key"
+setx FIREWORKS_API_KEY "fw_your-key"
+setx CHEAPCLAUDE_DEFAULT_BACKEND "or"
+```
+</CodeGroup>
+
+## Variables deepclaude sets
+
+These are written per-session by deepclaude before launching Claude Code.
+
+| Variable | What it controls | Example value |
+|---|---|---|
+| `ANTHROPIC_BASE_URL` | API endpoint Claude Code sends requests to | `https://api.deepseek.com/anthropic` |
+| `ANTHROPIC_AUTH_TOKEN` | API key passed to the backend | `sk-...` |
+| `ANTHROPIC_MODEL` | Primary model override (Windows only) | `deepseek-v4-pro` |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL` | Model for Opus-tier tasks | `deepseek-v4-pro` |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` | Model for Sonnet-tier tasks | `deepseek-v4-pro` |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | Model for Haiku-tier tasks (light tasks) | `deepseek-v4-flash` |
+| `CLAUDE_CODE_SUBAGENT_MODEL` | Model used for spawned subagents | `deepseek-v4-flash` |
+| `CLAUDE_CODE_EFFORT_LEVEL` | Reasoning effort level | `max` |
+
+<Note>
+  `ANTHROPIC_MODEL` is set only by the Windows PowerShell script (`deepclaude.ps1`) as an additional model override. The Bash script for macOS/Linux does not set this variable. Both scripts set `ANTHROPIC_DEFAULT_OPUS_MODEL`, which is the primary way Claude Code selects the model tier.
+</Note>
+
+<Note>
+  `ANTHROPIC_API_KEY` is explicitly unset when deepclaude runs to prevent Claude Code from accidentally falling back to Anthropic's API.
+</Note>
+
+## Remote control mode differences
+
+When using `--remote`, deepclaude does **not** set `ANTHROPIC_AUTH_TOKEN` — the bridge WebSocket uses your existing Claude OAuth session for authentication. Instead, `ANTHROPIC_BASE_URL` points to the local proxy (`http://127.0.0.1:<PORT>`) rather than the backend directly. See [remote control](/features/remote-control) for details.
+
+## Model names per backend
+
+| Backend | Opus/Sonnet model | Haiku/subagent model |
+|---|---|---|
+| DeepSeek (`ds`) | `deepseek-v4-pro` | `deepseek-v4-flash` |
+| OpenRouter (`or`) | `deepseek/deepseek-v4-pro` | `deepseek/deepseek-v4-pro` |
+| Fireworks (`fw`) | `accounts/fireworks/models/deepseek-v4-pro` | `accounts/fireworks/models/deepseek-v4-pro` |
+| Anthropic | *(unset — uses Claude defaults)* | *(unset)* |

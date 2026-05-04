@@ -1,0 +1,105 @@
+---
+title: "Use deepclaude in VS Code and Cursor"
+description: "Add deepclaude as a VS Code or Cursor terminal profile, bind keyboard shortcuts for backend switching, and launch Claude Code from the integrated terminal."
+---
+
+VS Code and Cursor can launch deepclaude directly from integrated terminal profiles, making it your default coding agent in the IDE. Once configured, you can open a deepclaude session from the terminal dropdown and switch AI backends mid-session with a keyboard shortcut — no command line juggling required.
+
+## Terminal profiles
+
+Add deepclaude as a named terminal profile so it appears in the VS Code terminal dropdown alongside your other shells.
+
+<Tabs>
+  <Tab title="Windows">
+    Open **Settings > Open User Settings (JSON)** and add:
+
+    ```json settings.json
+    {
+      "terminal.integrated.profiles.windows": {
+        "DeepSeek Agent": {
+          "path": "powershell.exe",
+          "args": ["-ExecutionPolicy", "Bypass", "-NoExit", "-File", "C:\\path\\to\\deepclaude.ps1"]
+        }
+      }
+    }
+    ```
+
+    Replace `C:\\path\\to\\deepclaude.ps1` with the actual path where you installed the script.
+  </Tab>
+  <Tab title="macOS / Linux">
+    Open **Settings > Open User Settings (JSON)** and add:
+
+    ```json settings.json
+    {
+      "terminal.integrated.profiles.linux": {
+        "DeepSeek Agent": {
+          "path": "/usr/local/bin/deepclaude"
+        }
+      }
+    }
+    ```
+
+    Use `terminal.integrated.profiles.osx` on macOS.
+  </Tab>
+</Tabs>
+
+To make deepclaude your default terminal, add the corresponding default profile setting:
+
+```json settings.json
+{
+  "terminal.integrated.defaultProfile.linux": "DeepSeek Agent"
+}
+```
+
+Use `terminal.integrated.defaultProfile.windows` or `terminal.integrated.defaultProfile.osx` to match your platform.
+
+## Keyboard shortcuts for backend switching
+
+You can switch the active AI backend without opening a terminal at all. Add tasks that call the proxy control endpoint, then bind them to keyboard shortcuts.
+
+**Step 1: Create `.vscode/tasks.json`**
+
+```json .vscode/tasks.json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Proxy: Switch to DeepSeek",
+      "type": "shell",
+      "command": "Invoke-RestMethod -Uri http://127.0.0.1:3200/_proxy/mode -Method Post -Body 'backend=deepseek'",
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Proxy: Switch to Anthropic",
+      "type": "shell",
+      "command": "Invoke-RestMethod -Uri http://127.0.0.1:3200/_proxy/mode -Method Post -Body 'backend=anthropic'",
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    }
+  ]
+}
+```
+
+**Step 2: Bind the tasks in `keybindings.json`**
+
+Open **Keyboard Shortcuts (JSON)** (`Ctrl+Shift+P` → "Open Keyboard Shortcuts (JSON)") and add:
+
+```json keybindings.json
+{ "key": "ctrl+alt+d", "command": "workbench.action.tasks.runTask", "args": "Proxy: Switch to DeepSeek" },
+{ "key": "ctrl+alt+a", "command": "workbench.action.tasks.runTask", "args": "Proxy: Switch to Anthropic" }
+```
+
+<Note>
+  These tasks require deepclaude to already be running. The proxy must be active on port 3200 before you can use the keyboard shortcuts to switch backends.
+</Note>
+
+<Tip>
+  Use `Ctrl+Alt+D` to drop to DeepSeek for routine coding work, and `Ctrl+Alt+A` to switch back to Anthropic when you hit a hard problem — all while Claude Code stays running in the terminal.
+</Tip>
+
+## Cursor
+
+Cursor works the same way as VS Code. Use the same terminal profile configuration, the same `tasks.json` format, and the same keybindings — Cursor reads all of them from the standard VS Code settings locations.
+
+Cursor also supports custom slash commands via `~/.claude/commands/`, which gives you an even faster way to switch backends from inside the agent chat. See [Slash commands for instant backend switching](/integrations/slash-commands) for setup instructions.

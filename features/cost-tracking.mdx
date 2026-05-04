@@ -1,0 +1,92 @@
+---
+title: "Track token usage and cost savings in real time"
+description: "deepclaude's built-in cost tracker records token usage per backend and calculates your savings vs Anthropic pricing — accessible via CLI or HTTP endpoint."
+---
+
+deepclaude's proxy records the input and output token counts from every model response. At any point during a session you can see how many tokens each backend has consumed, what that cost, and what you would have paid if those same tokens had gone through Anthropic.
+
+## Two ways to see cost
+
+### Pricing table (no session required)
+
+Run `deepclaude --cost` to print the current per-backend pricing before starting a session:
+
+```bash
+deepclaude --cost
+```
+
+Output:
+
+```
+  Provider        Input/M    Output/M   Cache Hit/M
+  ----------      --------   --------   -----------
+  DeepSeek        $0.44      $0.87      $0.004
+  OpenRouter      $0.44      $0.87      (provider)
+  Fireworks       $1.74      $3.48      (provider)
+  Anthropic       $3.00      $15.00     $0.30
+```
+
+### Live session usage (proxy endpoint)
+
+While the proxy is running, query the `/_proxy/cost` endpoint for per-session token counts and calculated savings:
+
+```bash
+curl -s http://127.0.0.1:3200/_proxy/cost
+```
+
+Example response:
+
+```json
+{
+  "backends": {
+    "deepseek": {
+      "input_tokens": 125000,
+      "output_tokens": 45000,
+      "requests": 12,
+      "cost": 0.0941,
+      "anthropic_equivalent": 1.05
+    }
+  },
+  "total_cost": 0.0941,
+  "anthropic_equivalent": 1.05,
+  "savings": 0.9559
+}
+```
+
+## Response fields
+
+| Field | Description |
+|---|---|
+| `backends` | Per-backend breakdown. Each key is a backend name (`deepseek`, `openrouter`, `fireworks`, or `anthropic`). |
+| `backends[n].input_tokens` | Total input tokens sent to that backend this session. |
+| `backends[n].output_tokens` | Total output tokens received from that backend this session. |
+| `backends[n].requests` | Number of `/v1/messages` requests handled by that backend. |
+| `backends[n].cost` | Actual cost in USD at that backend's pricing. |
+| `backends[n].anthropic_equivalent` | What the same tokens would cost at Anthropic's rates ($3.00/M input, $15.00/M output). |
+| `total_cost` | Sum of actual costs across all backends. |
+| `anthropic_equivalent` | Sum of Anthropic-equivalent costs across all backends. |
+| `savings` | `anthropic_equivalent − total_cost` in USD. |
+
+## How savings are calculated
+
+For each backend, the proxy multiplies token counts by that backend's per-million rate to get `cost`, then multiplies the same token counts by Anthropic's rates ($3.00/M input, $15.00/M output) to get `anthropic_equivalent`. The difference is your savings for that backend. Top-level `savings` is the sum across all backends.
+
+```
+savings = Σ (backend_anthropic_equivalent − backend_cost)
+```
+
+## Cost reset
+
+Costs are tracked per session in memory. When you stop and restart `deepclaude`, the counters reset to zero. There is no persistent cost log across sessions.
+
+<Note>
+  If you switch backends mid-session using `/deepseek`, `/anthropic`, or `deepclaude --switch`, the proxy tracks costs separately for each backend. The `backends` object will have one key per backend that handled at least one request.
+</Note>
+
+## DeepSeek's automatic context caching
+
+<Tip>
+  DeepSeek caches your system prompt and file context automatically after the first request. Repeated turns in an agent loop hit the cache at **$0.004/M** instead of **$0.44/M** — a 110× reduction. This makes long autonomous coding sessions dramatically cheaper than the pricing table suggests for the first request.
+</Tip>
+
+In practice, a heavy 25-day month of agent use with DeepSeek costs around $30–80 compared to Anthropic's $200/month (capped) plan.

@@ -1,0 +1,75 @@
+---
+title: "Run Claude Code in any browser with deepclaude"
+description: "deepclaude's remote control mode opens a Claude Code session in any browser — on your phone, tablet, or second screen — while using DeepSeek as the AI backend."
+---
+
+Remote control lets you open a live Claude Code session as a URL in any browser tab. deepclaude extends this by routing model API calls through a local proxy, so the session uses DeepSeek (or another cheap backend) instead of Anthropic — while still using Anthropic's bridge infrastructure for the WebSocket connection.
+
+## Prerequisites
+
+Before starting a remote control session, make sure you have:
+
+- **Claude Code authenticated**: run `claude auth login` and complete the OAuth flow
+- **An active claude.ai subscription**: Anthropic's bridge server (`wss://bridge.claudeusercontent.com`) is the transport layer for remote control and requires a subscription
+- **Node.js 18+**: the deepclaude proxy is a Node.js process; check with `node --version`
+- **A backend API key**: `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, or `FIREWORKS_API_KEY` set in your environment
+
+## Start a remote control session
+
+<CodeGroup>
+
+```bash macOS / Linux
+deepclaude --remote                # Remote control + DeepSeek (default)
+deepclaude --remote -b or          # Remote control + OpenRouter
+deepclaude --remote -b fw          # Remote control + Fireworks AI
+deepclaude --remote -b anthropic   # Remote control + Anthropic (no proxy)
+```
+
+```powershell Windows
+deepclaude --remote                # Remote control + DeepSeek (default)
+deepclaude --remote -b or          # Remote control + OpenRouter
+deepclaude --remote -b fw          # Remote control + Fireworks AI
+deepclaude --remote -b anthropic   # Remote control + Anthropic (no proxy)
+```
+
+</CodeGroup>
+
+deepclaude starts the proxy, then runs `claude remote-control`. Claude Code prints a URL like:
+
+```
+https://claude.ai/code/session_01abc...
+```
+
+Open that URL on your phone, tablet, second monitor, or any browser. The session is fully interactive.
+
+## Why a proxy is needed
+
+Remote control uses two separate channels that require different credentials:
+
+```
+claude remote-control
+  ├── Bridge WebSocket → wss://bridge.claudeusercontent.com (Anthropic, hardcoded)
+  └── Model API calls  → http://localhost:3200 (proxy)
+                           ├── /v1/messages → DeepSeek ($0.87/M output)
+                           └── everything else → Anthropic (passthrough)
+```
+
+- The **bridge WebSocket** is hardcoded to Anthropic's servers. It needs your Anthropic OAuth token — the one `claude auth login` stored — to authenticate.
+- The **model API** is configurable via `ANTHROPIC_BASE_URL`. This is where Claude Code sends `/v1/messages` calls.
+
+Setting `ANTHROPIC_AUTH_TOKEN` to a DeepSeek key would break the bridge. deepclaude solves this by leaving your Anthropic OAuth untouched and starting a local proxy that inspects each request: `/v1/messages` calls go to DeepSeek (with your DeepSeek key), and everything else passes through to Anthropic transparently.
+
+## Proxy lifecycle
+
+The proxy starts automatically when you run `deepclaude --remote`. You don't manage it yourself.
+
+- **On start**: deepclaude launches the Node.js proxy, waits for it to confirm it's listening, then runs `claude remote-control` with `ANTHROPIC_BASE_URL` pointed at the proxy.
+- **On exit**: when the Claude Code session ends (you close the terminal or press Ctrl+C), deepclaude stops the proxy automatically.
+
+<Tip>
+  If the proxy fails to start within six seconds, deepclaude exits with `ERROR: Proxy failed to start`. This usually means Node.js isn't in your PATH or port 3200 is already in use. The proxy will try ports 3200–3219 before giving up.
+</Tip>
+
+## Use with VS Code
+
+You can configure a VS Code terminal profile to launch remote control sessions from the IDE. See [VS Code integration](/integrations/vscode) for the terminal profile setup.

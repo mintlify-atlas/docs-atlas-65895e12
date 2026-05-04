@@ -1,0 +1,73 @@
+---
+title: "Choosing a backend for deepclaude"
+description: "Compare DeepSeek, OpenRouter, Fireworks AI, and Anthropic backends — pricing, latency, server location, and when to use each one."
+---
+
+deepclaude routes Claude Code's API calls to one of four interchangeable backends: DeepSeek direct, OpenRouter, Fireworks AI, or Anthropic. Each backend runs the same DeepSeek V4 Pro model (or Claude Opus for Anthropic), but differs in pricing, server location, and latency. You switch between them with a single flag — no other configuration changes.
+
+## Backend comparison
+
+| Backend | Flag | Input/M | Output/M | Servers | Notes |
+|---|---|---|---|---|---|
+| DeepSeek (default) | `--backend ds` | $0.44 | $0.87 | China | Auto context caching (120x cheaper on repeat turns) |
+| OpenRouter | `--backend or` | $0.44 | $0.87 | US | Cheapest, lowest latency from US/EU |
+| Fireworks AI | `--backend fw` | $1.74 | $3.48 | US | Fastest inference |
+| Anthropic | `--backend anthropic` | $3.00 | $15.00 | US | Original Claude Opus (for hard problems) |
+
+## Pricing breakdown
+
+Prices are per million tokens, as defined in the proxy:
+
+```javascript
+const PRICING_PER_M = {
+    deepseek:   { input: 0.44,  output: 0.87 },
+    openrouter: { input: 0.44,  output: 0.87 },
+    fireworks:  { input: 1.74,  output: 3.48 },
+    anthropic:  { input: 3.00,  output: 15.00 },
+};
+```
+
+DeepSeek also applies automatic context caching at **$0.004/M** on cache hits — roughly 120x cheaper than the uncached input rate. This makes it especially economical for long agent sessions where the system prompt and file context are reused across many turns.
+
+## Which backend should I choose?
+
+**DeepSeek direct (`--backend ds`)** is the best default. It's the cheapest option for long sessions because automatic context caching kicks in after the first request, dropping repeated-context costs from $0.44/M to $0.004/M. Use it unless you have a specific reason to choose another backend.
+
+**OpenRouter (`--backend or`)** costs the same as DeepSeek direct ($0.44/M input, $0.87/M output) but routes through US infrastructure. Choose it if you're in the US or EU and want lower latency than DeepSeek's China-based servers, and you don't need session-level caching.
+
+**Fireworks AI (`--backend fw`)** offers the fastest inference of any backend. It's about 4x more expensive than DeepSeek or OpenRouter ($1.74/M input, $3.48/M output), but if raw speed matters more than token cost — for example, in interactive sessions where you're waiting on each response — Fireworks is the right call.
+
+**Anthropic (`--backend anthropic`)** bypasses DeepSeek entirely and uses the real Claude Opus. It's the most expensive option ($3.00/M input, $15.00/M output), but Claude Opus is stronger on complex reasoning tasks. Switch to it when a problem is genuinely beyond what DeepSeek V4 Pro handles well.
+
+## Backend detail pages
+
+<CardGroup cols={2}>
+  <Card title="DeepSeek V4 Pro" icon="database" href="/backends/deepseek">
+    Default backend. Cheapest for long sessions with automatic context caching.
+  </Card>
+  <Card title="OpenRouter" icon="globe" href="/backends/openrouter">
+    Same pricing as DeepSeek direct, routed via US servers for lower latency.
+  </Card>
+  <Card title="Fireworks AI" icon="bolt" href="/backends/fireworks">
+    Fastest inference. US servers. Higher cost per token.
+  </Card>
+  <Card title="Anthropic fallback" icon="cpu" href="/reference/compatibility">
+    Real Claude Opus. Use when you need maximum reasoning quality.
+  </Card>
+</CardGroup>
+
+## Switching backends mid-session
+
+Live switching requires `deepclaude --remote`, which starts a local proxy on port 3200. Once the proxy is running, you can switch backends without restarting — from a second terminal, using slash commands, or with VS Code keyboard shortcuts.
+
+```bash
+# Start with the proxy enabled
+deepclaude --remote
+
+# In a separate terminal, switch the active backend
+deepclaude --switch ds         # Switch to DeepSeek
+deepclaude --switch or         # Switch to OpenRouter
+deepclaude --switch anthropic  # Switch to Anthropic
+```
+
+Or add slash commands to `~/.claude/commands/` and type `/deepseek`, `/openrouter`, or `/anthropic` directly inside a Claude Code session. See [live switching](/features/live-switching) for all methods.

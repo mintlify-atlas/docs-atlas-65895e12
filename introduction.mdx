@@ -1,0 +1,77 @@
+---
+title: "What is deepclaude?"
+description: "deepclaude replaces Claude Code's Anthropic backend with DeepSeek V4 Pro, OpenRouter, or Fireworks AI — cutting costs by up to 17x with identical developer experience."
+---
+
+deepclaude swaps the AI model powering Claude Code without changing anything else about how you work. You keep every tool, every workflow, and every autonomous loop — but API calls go to DeepSeek V4 Pro at $0.87/M output tokens instead of Anthropic at $15/M. The result is the same developer experience at a fraction of the cost.
+
+## How it works
+
+Claude Code decides where to send API calls based on a set of environment variables. deepclaude sets those variables to point at your chosen backend, launches Claude Code, and then restores your original values when the session ends. Nothing is modified permanently.
+
+```
+Your terminal
+  +-- Claude Code CLI (tool loop, file editing, bash, git — unchanged)
+        +-- API calls -> DeepSeek V4 Pro ($0.87/M) instead of Anthropic ($15/M)
+```
+
+The six variables deepclaude controls are:
+
+| Variable | What it does |
+|---|---|
+| `ANTHROPIC_BASE_URL` | API endpoint (default: `api.anthropic.com`) |
+| `ANTHROPIC_AUTH_TOKEN` | API key for the active backend |
+| `ANTHROPIC_DEFAULT_OPUS_MODEL` | Model name for Opus-tier tasks |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` | Model name for Sonnet-tier tasks |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL` | Model name for Haiku-tier tasks |
+| `CLAUDE_CODE_SUBAGENT_MODEL` | Model used by spawned subagents |
+
+When you run `deepclaude`, the script resolves your chosen backend, exports those variables into the current shell, and then calls `exec claude`. On exit, the original values are restored.
+
+## What works
+
+Every feature of Claude Code's agent loop works normally. The substitution happens at the API layer — Claude Code itself is unmodified.
+
+| Feature | Status |
+|---|---|
+| File reading, writing, and editing (Read/Write/Edit tools) | Works |
+| Bash and PowerShell execution | Works |
+| Glob and Grep search | Works |
+| Multi-step autonomous tool loops | Works |
+| Subagent spawning | Works |
+| Git operations | Works |
+| Project initialization (`/init`) | Works |
+| Thinking mode | Works (enabled by default) |
+
+<Note>
+The following features are unavailable or degraded when using DeepSeek through the compatibility layer:
+
+| Feature | Reason |
+|---|---|
+| Image and vision input | DeepSeek's Anthropic-compatible endpoint does not accept image content |
+| MCP server tools | Not supported through the compatibility layer |
+| Anthropic `cache_control` | Ignored — DeepSeek uses its own automatic caching instead |
+
+Parallel tool use is technically supported by DeepSeek (up to 128 calls per turn), but Claude Code sends tools sequentially by default, so this does not affect normal usage.
+</Note>
+
+## Intelligence difference
+
+DeepSeek V4 Pro scores 96.4% on LiveCodeBench. For most day-to-day coding work it performs at a comparable level to Claude Opus. For a smaller category of tasks that require deep reasoning, Claude Opus has the edge.
+
+- **Routine tasks (roughly 80% of work):** DeepSeek V4 Pro is comparable to Claude Opus. File editing, refactoring, test writing, debugging, and multi-step tool loops all fall here.
+- **Complex reasoning (roughly 20% of work):** Claude Opus is stronger. Architecture decisions, intricate logic problems, and tasks with many interdependencies benefit from switching back with `deepclaude --backend anthropic`.
+
+You can switch backends mid-session without restarting — see the [quickstart](/quickstart) for details.
+
+## Cost comparison
+
+DeepSeek's automatic context caching makes long agent loops especially cheap. After the first request, the system prompt and file context are served from cache at $0.004/M tokens instead of $0.44/M uncached.
+
+| Usage level | Anthropic Max | deepclaude (DeepSeek) | Savings |
+|---|---|---|---|
+| Light (10 days/month) | $200/mo (capped) | ~$20/mo | 90% |
+| Heavy (25 days/month) | $200/mo (capped) | ~$50/mo | 75% |
+| With auto loops | $200/mo (capped) | ~$80/mo | 60% |
+
+Ready to get started? Follow the [quickstart](/quickstart) to be running in under two minutes.

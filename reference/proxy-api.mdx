@@ -1,0 +1,109 @@
+---
+title: "Local proxy HTTP API reference"
+description: "HTTP endpoints on localhost:3200 exposed by deepclaude's model proxy — GET /_proxy/status, GET /_proxy/cost, POST /_proxy/mode for switching backends live."
+---
+
+When running in remote control mode, deepclaude starts a local HTTP proxy on port 3200 (incrementing to 3201, 3202, etc. if the port is taken). The proxy exposes three control endpoints under `/_proxy/` that never conflict with the `/v1/` API path used by Claude Code.
+
+<Note>
+  The proxy only runs when you start deepclaude with `--remote`. In standard `deepclaude` mode, environment variables are set directly and no proxy is started.
+</Note>
+
+## GET /_proxy/status
+
+Returns the current backend, uptime, and request count.
+
+```bash
+curl -s http://127.0.0.1:3200/_proxy/status
+```
+
+**Response**
+
+```json
+{
+  "mode": "deepseek",
+  "uptime": 342,
+  "requests": 27
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `mode` | string | Active backend: `deepseek`, `openrouter`, `fireworks`, or `anthropic` |
+| `uptime` | number | Seconds since the proxy started |
+| `requests` | number | Total requests proxied this session |
+
+## GET /_proxy/cost
+
+Returns token usage and cost data for the current session, broken down per backend.
+
+```bash
+curl -s http://127.0.0.1:3200/_proxy/cost
+```
+
+**Response**
+
+```json
+{
+  "backends": {
+    "deepseek": {
+      "input_tokens": 125000,
+      "output_tokens": 45000,
+      "requests": 12,
+      "cost": 0.0941,
+      "anthropic_equivalent": 1.05
+    }
+  },
+  "total_cost": 0.0941,
+  "anthropic_equivalent": 1.05,
+  "savings": 0.9559
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `backends` | object | Per-backend usage, keyed by backend name |
+| `backends.<name>.input_tokens` | number | Total input tokens sent to this backend |
+| `backends.<name>.output_tokens` | number | Total output tokens received |
+| `backends.<name>.requests` | number | Number of requests to this backend |
+| `backends.<name>.cost` | number | Actual cost in USD |
+| `backends.<name>.anthropic_equivalent` | number | What those tokens would cost on Anthropic |
+| `total_cost` | number | Total USD spent this session across all backends |
+| `anthropic_equivalent` | number | Equivalent Anthropic cost for all tokens |
+| `savings` | number | `anthropic_equivalent` minus `total_cost` |
+
+## POST /_proxy/mode
+
+Switches the active backend without restarting Claude Code. Only accepts requests from localhost.
+
+```bash
+curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=deepseek"
+curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=anthropic"
+curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=openrouter"
+```
+
+**Body**
+
+`backend=<name>` — one of `deepseek`, `openrouter`, `fireworks`, or `anthropic`.
+
+**Success response (200)**
+
+```json
+{ "mode": "deepseek", "previous": "anthropic" }
+```
+
+**Error responses**
+
+| Status | Condition |
+|---|---|
+| 400 | Missing `backend=` parameter, unknown backend name, or API key not set for backend |
+| 403 | Request came from a non-localhost origin |
+| 405 | Method other than POST used |
+
+<Warning>
+  Requests with a non-localhost `Origin` header are rejected with 403. This prevents web pages from switching your backend remotely.
+</Warning>
+
+## Port selection
+
+The proxy starts on port 3200 by default. If that port is occupied, it tries 3201, 3202, ... up to 3219. In `--remote` mode the script reads the actual port from the proxy's stdout and sets `ANTHROPIC_BASE_URL` to match automatically.

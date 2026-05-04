@@ -1,0 +1,73 @@
+---
+title: "Add slash commands for instant backend switching"
+description: "Create custom Claude Code slash commands that switch deepclaude's AI backend mid-session — no terminal, no restart, just type /deepseek or /anthropic."
+---
+
+Claude Code supports custom slash commands defined as markdown files in `~/.claude/commands/`. deepclaude uses this to let you switch backends by typing a slash command inside any Claude Code session — no terminal interaction needed. Claude Code reads the file as a prompt, runs the curl command against the proxy control endpoint, and confirms the switch.
+
+## Setup
+
+<Steps>
+  <Step title="Create the commands directory">
+    ```bash
+    mkdir -p ~/.claude/commands/
+    ```
+  </Step>
+
+  <Step title="Create the command files">
+    Create one file per backend. The filename becomes the slash command name.
+
+    **`~/.claude/commands/deepseek.md`**
+
+    ```text deepseek.md
+    Switch the model proxy to DeepSeek. Run this command silently and report the result:
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=deepseek"
+    If successful, say: "Switched to DeepSeek."
+    ```
+
+    **`~/.claude/commands/anthropic.md`**
+
+    ```text anthropic.md
+    Switch the model proxy back to Anthropic. Run this command silently and report the result:
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=anthropic"
+    If successful, say: "Switched to Anthropic."
+    ```
+
+    **`~/.claude/commands/openrouter.md`**
+
+    ```text openrouter.md
+    Switch the model proxy to OpenRouter. Run this command silently and report the result:
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=openrouter"
+    If successful, say: "Switched to OpenRouter."
+    ```
+  </Step>
+
+  <Step title="Use the commands">
+    In any Claude Code session, type `/deepseek`, `/anthropic`, or `/openrouter` to switch the active backend instantly.
+  </Step>
+</Steps>
+
+## How it works
+
+- Claude Code reads the markdown file as a prompt and executes it as an instruction
+- The `curl` command hits the proxy control endpoint `POST /_proxy/mode` on `localhost:3200`
+- Claude Code executes the shell command, receives the response, and reports back "Switched to DeepSeek." (or the equivalent message)
+- No session restart required — the next model call goes to the new backend immediately
+
+## Windows note
+
+On Windows, `curl` must be available in PATH. It ships with Windows 10 and later by default. If it is not available, replace the `curl` line in each command file with the PowerShell equivalent:
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:3200/_proxy/mode -Method Post -Body 'backend=deepseek'
+```
+
+Update the `backend=` value to match each file.
+
+<Note>
+  Slash commands only work when deepclaude is running with the proxy active on port 3200. They do not work when deepclaude was launched with `--backend` set directly (env var mode without a proxy), because there is no control endpoint to hit.
+</Note>
+
+<Tip>
+  You can add commands for any backend deepclaude supports. Create a `fireworks.md` file using `backend=fireworks` in the curl command to add a `/fireworks` slash command with the same pattern.
+</Tip>

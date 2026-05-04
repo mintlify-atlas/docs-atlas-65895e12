@@ -1,0 +1,82 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "deepclaude",
+  "projectDescription": "A CLI wrapper that runs Claude Code's autonomous agent loop against DeepSeek V4 Pro, OpenRouter, or Fireworks AI — delivering the same developer experience at up to 17x lower cost.",
+  "theme": "luma",
+  "primaryColor": "#040404",
+  "lightColor": "#a4a4a4",
+  "darkColor": "#323232",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Backends",
+            "pages": [
+              "backends/overview",
+              "backends/deepseek",
+              "backends/openrouter",
+              "backends/fireworks"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/live-switching",
+              "features/remote-control",
+              "features/cost-tracking"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/vscode",
+              "integrations/slash-commands"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/cli",
+              "reference/environment-variables",
+              "reference/proxy-api",
+              "reference/compatibility"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Drop-in replacement for Claude Code using DeepSeek V4 Pro at $0.87/M output tokens vs $15/M for Anthropic",
+    "Live backend switching mid-session via slash commands, CLI flags, or VS Code keyboard shortcuts",
+    "Local HTTP proxy with control endpoints for status, cost tracking, and mode switching",
+    "Remote control mode — run Claude Code in any browser using DeepSeek as the AI brain",
+    "Automatic context caching on DeepSeek (120x cheaper on repeated turns in long sessions)",
+    "Multi-backend support: DeepSeek (direct), OpenRouter, Fireworks AI, and fallback to Anthropic",
+    "Cross-platform: Bash script for macOS/Linux, PowerShell script for Windows",
+    "No code changes required — sets environment variables per-session, restores on exit"
+  ],
+  "publicApiSurface": [
+    "deepclaude (launch with default DeepSeek backend)",
+    "deepclaude --backend <ds|or|fw|anthropic>",
+    "deepclaude --remote [--backend <backend>]",
+    "deepclaude --switch <backend>",
+    "deepclaude --status",
+    "deepclaude --cost",
+    "deepclaude --benchmark",
+    "GET  /_proxy/status",
+    "GET  /_proxy/cost",
+    "POST /_proxy/mode (body: backend=<name>)",
+    "startModelProxy({ targetUrl, apiKey, startPort?, backends?, defaultMode? })"
+  ]
+}

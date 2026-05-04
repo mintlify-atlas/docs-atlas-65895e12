@@ -1,0 +1,99 @@
+---
+title: "DeepSeek V4 Pro backend"
+description: "Configure deepclaude to use DeepSeek V4 Pro directly — API key setup, model names, automatic context caching, and pricing breakdown."
+---
+
+DeepSeek is the default backend for deepclaude. It sends Claude Code's API calls directly to DeepSeek's Anthropic-compatible endpoint at `https://api.deepseek.com/anthropic`, routing all model traffic through DeepSeek's infrastructure in China. You get DeepSeek V4 Pro's performance at a fraction of Anthropic's price, with automatic context caching that makes long agent sessions dramatically cheaper.
+
+## API endpoint and models
+
+deepclaude connects to:
+
+```
+https://api.deepseek.com/anthropic
+```
+
+The following model names are set per Claude Code tier:
+
+| Claude Code tier | Model used |
+|---|---|
+| Opus (main tasks) | `deepseek-v4-pro` |
+| Sonnet | `deepseek-v4-pro` |
+| Haiku (subagents) | `deepseek-v4-flash` |
+| Subagent model | `deepseek-v4-flash` |
+
+Subagents and Haiku-tier calls use `deepseek-v4-flash` to keep costs low on high-frequency lightweight tasks.
+
+## API key setup
+
+<Steps>
+  <Step title="Get a DeepSeek API key">
+    Sign up at [platform.deepseek.com](https://platform.deepseek.com), add credit to your account, and copy your API key.
+  </Step>
+  <Step title="Set the environment variable">
+    <CodeGroup>
+
+    ```powershell Windows
+    setx DEEPSEEK_API_KEY "sk-your-key-here"
+    ```
+
+    ```bash macOS/Linux
+    echo 'export DEEPSEEK_API_KEY="sk-your-key-here"' >> ~/.bashrc
+    source ~/.bashrc
+    ```
+
+    </CodeGroup>
+  </Step>
+  <Step title="Verify the key is set">
+    ```bash
+    deepclaude --status
+    ```
+    You should see `DEEPSEEK_API_KEY: set (****xxxx)` in the output.
+  </Step>
+</Steps>
+
+## Pricing
+
+| Token type | Price per million |
+|---|---|
+| Input | $0.44 |
+| Output | $0.87 |
+| Cache hit | $0.004 |
+
+The cache hit rate is **120x cheaper** than the uncached input rate. deepclaude doesn't need to do anything special to enable this — DeepSeek caches automatically on their side.
+
+## Automatic context caching
+
+DeepSeek caches the system prompt and file context server-side after the first request in a session. Every subsequent turn that reuses that context hits the cache at $0.004/M instead of $0.44/M uncached.
+
+In practice, a long agent loop working through a large codebase will read the same files and system prompt on nearly every turn. With caching, those repeated tokens cost almost nothing. This is what makes DeepSeek the most cost-effective backend for extended sessions — the longer the session, the larger the savings.
+
+<Note>
+DeepSeek's caching is automatic and separate from Anthropic's `cache_control` feature. Anthropic's explicit cache control headers are ignored by DeepSeek's endpoint.
+</Note>
+
+## How to use
+
+```bash
+deepclaude             # Launch with DeepSeek (default)
+deepclaude --backend ds  # Explicit flag
+```
+
+Both commands are equivalent. DeepSeek is selected when no `--backend` flag is provided and `CHEAPCLAUDE_DEFAULT_BACKEND` is not set.
+
+## Limitations
+
+<Warning>
+DeepSeek's Anthropic-compatible endpoint does not support image or vision input. If your workflow requires sending images to Claude Code, use `--backend anthropic` instead.
+</Warning>
+
+| Feature | Status |
+|---|---|
+| Image/vision input | Not supported |
+| MCP server tools | Not supported through compatibility layer |
+| Anthropic `cache_control` headers | Ignored (DeepSeek uses its own automatic caching) |
+| Parallel tool use | Supported by DeepSeek (up to 128/call), but Claude Code sends tools sequentially by default |
+
+## Server location
+
+DeepSeek's API servers are located in China. If you're in the US or EU, you may notice higher latency compared to OpenRouter or Fireworks AI, which both use US-based infrastructure. For most coding tasks the latency difference is minor, but if it's a concern, use `--backend or` for the same pricing with lower round-trip times.

@@ -1,0 +1,159 @@
+---
+title: "Switch backends mid-session without restarting"
+description: "deepclaude's live switching lets you change AI backends — DeepSeek, OpenRouter, Fireworks, Anthropic — from inside a running Claude Code session via slash commands, CLI flags, or VS Code shortcuts."
+---
+
+Live backend switching requires `deepclaude --remote`, which starts a local proxy on `localhost:3200`. The proxy intercepts every API call Claude Code makes — because it owns the connection, you can swap the active backend at any time by hitting a single control endpoint with no restart, no lost context, and no broken tool loop.
+
+<Note>
+  Live switching only works in `--remote` mode. When you run `deepclaude` without `--remote`, environment variables are set directly and no proxy is started — there is no control endpoint to hit. Start with `deepclaude --remote` to enable switching.
+</Note>
+
+## How it works
+
+The proxy exposes a set of `/_proxy/*` control endpoints alongside the normal model path. A `POST` to `/_proxy/mode` swaps the active backend immediately; all subsequent `/v1/messages` calls go to the new target.
+
+```
+Claude Code → localhost:3200 (proxy)
+               ├── /_proxy/mode POST   → switch backend
+               ├── /_proxy/status GET  → current backend + uptime
+               ├── /_proxy/cost GET    → token usage + cost savings
+               ├── /v1/messages        → active backend (DeepSeek/OpenRouter/Anthropic)
+               └── everything else     → Anthropic (passthrough)
+```
+
+## Three ways to switch
+
+<Tabs>
+  <Tab title="Slash commands (recommended)">
+    Slash commands let you switch from inside the Claude Code chat input — no separate terminal required. Create three files in `~/.claude/commands/`:
+
+    <Steps>
+      <Step title="Create ~/.claude/commands/">
+        ```bash
+        mkdir -p ~/.claude/commands
+        ```
+      </Step>
+      <Step title="Add deepseek.md">
+        ```
+        Switch the model proxy to DeepSeek. Run this command silently and report the result:
+        curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=deepseek"
+        If successful, say: "Switched to DeepSeek."
+        ```
+      </Step>
+      <Step title="Add anthropic.md">
+        ```
+        Switch the model proxy back to Anthropic. Run this command silently and report the result:
+        curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=anthropic"
+        If successful, say: "Switched to Anthropic."
+        ```
+      </Step>
+      <Step title="Add openrouter.md">
+        ```
+        Switch the model proxy to OpenRouter. Run this command silently and report the result:
+        curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=openrouter"
+        If successful, say: "Switched to OpenRouter."
+        ```
+      </Step>
+      <Step title="Use them">
+        In any Claude Code session, type `/deepseek`, `/anthropic`, or `/openrouter` to switch instantly.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="CLI flag">
+    Switch from a separate terminal while a session is running. The `--switch` flag (`-s`) sends a `POST` to the proxy and exits.
+
+    ```bash
+    deepclaude --switch deepseek    # also accepts: ds, or, fw, anthropic
+    deepclaude -s anthropic
+    deepclaude -s or
+    ```
+
+    <Note>
+      The proxy must already be running (i.e., you launched with `deepclaude`). If it isn't, you'll see: `Proxy not running. Start with: deepclaude`
+    </Note>
+  </Tab>
+  <Tab title="curl directly">
+    Use `curl` to switch from any shell, script, or CI step.
+
+    ```bash
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=deepseek"
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=anthropic"
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=openrouter"
+    curl -sX POST http://127.0.0.1:3200/_proxy/mode -d "backend=fireworks"
+    ```
+
+    A successful response looks like:
+
+    ```json
+    { "mode": "deepseek", "previous": "anthropic" }
+    ```
+  </Tab>
+  <Tab title="VS Code keyboard shortcuts">
+    Add tasks to `.vscode/tasks.json` in your project:
+
+    ```json
+    {
+      "version": "2.0.0",
+      "tasks": [
+        {
+          "label": "Proxy: Switch to DeepSeek",
+          "type": "shell",
+          "command": "Invoke-RestMethod -Uri http://127.0.0.1:3200/_proxy/mode -Method Post -Body 'backend=deepseek'",
+          "presentation": { "reveal": "always" },
+          "problemMatcher": []
+        },
+        {
+          "label": "Proxy: Switch to Anthropic",
+          "type": "shell",
+          "command": "Invoke-RestMethod -Uri http://127.0.0.1:3200/_proxy/mode -Method Post -Body 'backend=anthropic'",
+          "presentation": { "reveal": "always" },
+          "problemMatcher": []
+        }
+      ]
+    }
+    ```
+
+    Then bind the tasks in `keybindings.json`:
+
+    ```json
+    { "key": "ctrl+alt+d", "command": "workbench.action.tasks.runTask", "args": "Proxy: Switch to DeepSeek" },
+    { "key": "ctrl+alt+a", "command": "workbench.action.tasks.runTask", "args": "Proxy: Switch to Anthropic" }
+    ```
+  </Tab>
+</Tabs>
+
+## When to switch
+
+You don't need to switch constantly. A practical split based on task type:
+
+<CardGroup cols={2}>
+  <Card title="Stay on DeepSeek (80% of work)" icon="bolt">
+    Routine tasks where DeepSeek V4 Pro is comparable to Claude Opus: file editing, refactoring, test writing, bash scripting, multi-step tool loops, and git operations.
+  </Card>
+  <Card title="Switch to Anthropic (20% of work)" icon="brain">
+    Complex reasoning where Claude Opus is meaningfully stronger: architectural decisions, tricky debugging, ambiguous problem decomposition, and tasks requiring strong world knowledge.
+  </Card>
+</CardGroup>
+
+## Check the current backend
+
+At any time, query the proxy's status endpoint:
+
+```bash
+curl -s http://127.0.0.1:3200/_proxy/status
+```
+
+Response:
+
+```json
+{ "mode": "deepseek", "uptime": 142, "requests": 7 }
+```
+
+`uptime` is in seconds. `mode` is the active backend name.
+
+## Security
+
+<Warning>
+  The `/_proxy/mode` endpoint only accepts requests from `127.0.0.1` or `localhost`. Requests with an `Origin` header pointing to any other host receive a `403 Forbidden`. This prevents remote pages from switching your backend.
+</Warning>

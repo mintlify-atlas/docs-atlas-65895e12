@@ -1,0 +1,108 @@
+---
+title: "deepclaude CLI command reference"
+description: "Complete reference for all deepclaude commands and flags: --backend, --remote, --switch, --status, --cost, --benchmark, and shorthand aliases."
+---
+
+deepclaude is a single command with several flags that control which AI backend is used and how the session runs. All arguments after `--` are passed directly to the underlying `claude` CLI.
+
+```bash
+deepclaude [options] [-- claude-args...]
+```
+
+## Flags
+
+| Flag | Alias | Description |
+|---|---|---|
+| `--backend <backend>` | `-b` | AI backend to use: `ds` (default), `or`, `fw`, `anthropic` |
+| `--remote` | `-r` | Launch remote control mode (prints a browser URL) |
+| `--switch <backend>` | `-s` | Switch the running proxy to a different backend |
+| `--status` | | Show configured API keys and available backends |
+| `--cost` | | Show pricing comparison table |
+| `--benchmark` | | Latency test against all configured backends |
+| `--help` | `-h` | Show help text |
+
+## Backend codes
+
+| Code | Full name | Provider |
+|---|---|---|
+| `ds` | deepseek | DeepSeek (direct, default) |
+| `or` | openrouter | OpenRouter |
+| `fw` | fireworks | Fireworks AI |
+| `anthropic` | anthropic | Anthropic (standard Claude Code) |
+
+## Commands
+
+### Default launch
+
+```bash
+deepclaude
+```
+
+Launches Claude Code with the default DeepSeek backend. Uses `CHEAPCLAUDE_DEFAULT_BACKEND` if set, otherwise `ds`.
+
+### `--backend` / `-b`
+
+```bash
+deepclaude --backend or
+deepclaude -b fw
+deepclaude -b anthropic
+```
+
+Selects the backend for this session. The flag accepts both the short code and the full name.
+
+### `--remote` / `-r`
+
+```bash
+deepclaude --remote
+deepclaude --remote --backend or
+deepclaude -r -b fw
+```
+
+Starts the local model proxy on port 3200, then runs `claude remote-control`. Claude Code prints a `https://claude.ai/code/session_...` URL you can open in any browser. The proxy stops automatically when the session ends.
+
+<Note>
+  Remote control requires Node.js 18+ for the proxy and an active claude.ai subscription for the bridge infrastructure.
+</Note>
+
+### `--switch` / `-s`
+
+```bash
+deepclaude --switch deepseek
+deepclaude --switch anthropic
+deepclaude -s or
+```
+
+Sends a `POST /_proxy/mode` request to a running proxy to switch backends without restarting. Requires the proxy to be active — the proxy only starts when you use `deepclaude --remote`. Run `--switch` from a second terminal while a remote session is in progress. See [live switching](/features/live-switching) for all switching methods including slash commands.
+
+### `--status`
+
+```bash
+deepclaude --status
+```
+
+Displays all configured API keys (masked to last 4 chars) and lists available backends. Does not launch Claude Code.
+
+### `--cost`
+
+```bash
+deepclaude --cost
+```
+
+Prints the pricing comparison table for all backends. Does not launch Claude Code.
+
+### `--benchmark`
+
+```bash
+deepclaude --benchmark
+```
+
+Sends a minimal test request to each backend that has an API key configured and reports latency and HTTP status. Useful for comparing response times from your location.
+
+### Passing arguments to claude
+
+```bash
+deepclaude -- --dangerously-skip-permissions
+deepclaude -b ds -- --no-update
+```
+
+All arguments after `--` are forwarded to the `claude` CLI unchanged.

@@ -1,81 +1,115 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with deepclaude"
+description: "Launch Claude Code on DeepSeek V4 Pro in under two minutes — get your API key, set environment variables, install the script, and start coding."
 ---
 
-## Get started in three steps
+deepclaude wraps the `claude` CLI and redirects its API calls to DeepSeek V4 Pro (or another backend you choose). The setup takes four steps: get a key, set an environment variable, install the script, and run it.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Get a DeepSeek API key">
+    Sign up at [platform.deepseek.com](https://platform.deepseek.com), add a small credit balance (a few dollars is plenty to start), and copy your API key. It begins with `sk-`.
+  </Step>
 
-### Step 1: Set up your local environment
+  <Step title="Set your API key">
+    Set `DEEPSEEK_API_KEY` as a persistent environment variable so deepclaude can find it in every new terminal session.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    <Tabs>
+      <Tab title="macOS / Linux">
+        ```bash
+        echo 'export DEEPSEEK_API_KEY="sk-your-key-here"' >> ~/.bashrc
+        source ~/.bashrc
+        ```
 
-### Step 2: Deploy your changes
+        If you use Zsh, replace `~/.bashrc` with `~/.zshrc`.
+      </Tab>
+      <Tab title="Windows PowerShell">
+        ```powershell
+        setx DEEPSEEK_API_KEY "sk-your-key-here"
+        ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+        `setx` writes to the user environment permanently. Restart your terminal after running it.
+      </Tab>
+    </Tabs>
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Install the deepclaude script">
+    Clone or download the repository, then put the script somewhere on your `PATH`.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    <Tabs>
+      <Tab title="macOS / Linux">
+        ```bash
+        chmod +x deepclaude.sh
+        sudo ln -s "$(pwd)/deepclaude.sh" /usr/local/bin/deepclaude
+        ```
 
-### Step 3: Go live
+        The symlink means any updates you pull to the repo take effect immediately.
+      </Tab>
+      <Tab title="Windows PowerShell">
+        ```powershell
+        # Copy the script to a directory in your PATH
+        Copy-Item deepclaude.ps1 "$env:USERPROFILE\.local\bin\deepclaude.ps1"
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        # Or add the repo directory to PATH instead
+        setx PATH "$env:PATH;C:\path\to\deepclaude"
+        ```
 
-## Next steps
+        If PowerShell refuses to run the script, set the execution policy first:
 
-Now that you have your docs running, explore these key features:
+        ```powershell
+        Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
 
-<CardGroup cols={2}>
+  <Step title="Run deepclaude">
+    Launch Claude Code with DeepSeek V4 Pro as the backend:
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    ```bash
+    deepclaude
+    ```
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+    Verify that your keys are detected and the backend is configured correctly:
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    ```bash
+    deepclaude --status
+    ```
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    You should see your `DEEPSEEK_API_KEY` listed as `set (****xxxx)` and the available backends printed below it.
+  </Step>
+</Steps>
 
-</CardGroup>
+## What happens when you run deepclaude
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+When you run `deepclaude`, the script does the following before handing control to Claude Code:
+
+1. **Resolves the backend.** It reads your chosen backend flag (or the `CHEAPCLAUDE_DEFAULT_BACKEND` env var, defaulting to `ds` for DeepSeek).
+2. **Sets environment variables.** It exports `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, and the four model name variables into the current shell session — not permanently into your system.
+3. **Launches Claude Code.** It calls `exec claude` (macOS/Linux) or `& claude` (Windows), which inherits the modified environment.
+4. **Restores on exit.** When Claude Code exits, the script restores your original environment variable values. Nothing is written to disk.
+
+You can also select a different backend at launch:
+
+```bash
+deepclaude --backend or      # OpenRouter — cheapest, lowest latency from US/EU
+deepclaude --backend fw      # Fireworks AI — fastest inference, US servers
+deepclaude --backend anthropic  # Normal Claude Opus, for hard problems
+```
+
+Or use `--remote` mode to start the proxy, which enables live mid-session backend switching:
+
+```bash
+deepclaude --remote          # Start with proxy — enables live switching
+deepclaude --remote -b or    # Remote + OpenRouter, with live switching
+```
+
+When the proxy is running, you can switch backends without restarting by running in a second terminal:
+
+```bash
+deepclaude --switch anthropic   # Switch the proxy to Anthropic
+deepclaude --switch ds          # Switch back to DeepSeek
+```
+
+<Tip>
+Run `deepclaude --status` any time to see which API keys are set and which backends are available. Run `deepclaude --cost` for a live pricing comparison across all providers.
+</Tip>

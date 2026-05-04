@@ -1,0 +1,93 @@
+---
+title: "OpenRouter backend"
+description: "Use deepclaude with OpenRouter to route to DeepSeek V4 Pro via US servers — lowest latency from US and EU, same pricing as DeepSeek direct."
+---
+
+OpenRouter routes deepclaude's API calls to DeepSeek V4 Pro through OpenRouter's US-based infrastructure. You get the same model at the same price as DeepSeek direct — $0.44/M input and $0.87/M output — but with lower round-trip latency if you're in the US or EU. OpenRouter is the right choice when you want DeepSeek's cost efficiency without the latency of connecting to servers in China.
+
+## API endpoint and model
+
+deepclaude connects to:
+
+```
+https://openrouter.ai/api
+```
+
+OpenRouter uses a single model name for all Claude Code tiers — Opus, Sonnet, Haiku, and subagents all use the same model:
+
+| Claude Code tier | Model used |
+|---|---|
+| Opus (main tasks) | `deepseek/deepseek-v4-pro` |
+| Sonnet | `deepseek/deepseek-v4-pro` |
+| Haiku (subagents) | `deepseek/deepseek-v4-pro` |
+| Subagent model | `deepseek/deepseek-v4-pro` |
+
+## API key setup
+
+<Steps>
+  <Step title="Get an OpenRouter API key">
+    Sign up at [openrouter.ai](https://openrouter.ai), add credit to your account, and copy your API key. OpenRouter keys begin with `sk-or-`.
+  </Step>
+  <Step title="Set the environment variable">
+    <CodeGroup>
+
+    ```powershell Windows
+    setx OPENROUTER_API_KEY "sk-or-your-key-here"
+    ```
+
+    ```bash macOS/Linux
+    echo 'export OPENROUTER_API_KEY="sk-or-your-key-here"' >> ~/.bashrc
+    source ~/.bashrc
+    ```
+
+    </CodeGroup>
+  </Step>
+  <Step title="Verify the key is set">
+    ```bash
+    deepclaude --status
+    ```
+    You should see `OPENROUTER_API_KEY: set (****xxxx)` in the output.
+  </Step>
+</Steps>
+
+## Pricing
+
+| Token type | Price per million |
+|---|---|
+| Input | $0.44 |
+| Output | $0.87 |
+
+Pricing is identical to DeepSeek direct. OpenRouter does not expose per-session context caching in the same way DeepSeek direct does — caching behavior is handled at the provider level.
+
+## Authentication
+
+OpenRouter uses Bearer token authentication rather than the `x-api-key` header that DeepSeek direct uses. deepclaude handles this automatically — you don't need to do anything differently. When the OpenRouter backend is active, deepclaude sets:
+
+```
+Authorization: Bearer <your-OPENROUTER_API_KEY>
+```
+
+## How to use
+
+```bash
+deepclaude --backend or
+```
+
+You can also set OpenRouter as your default backend so you don't need the flag every time:
+
+```bash
+export CHEAPCLAUDE_DEFAULT_BACKEND=or   # macOS/Linux
+setx CHEAPCLAUDE_DEFAULT_BACKEND "or"   # Windows
+```
+
+## When to choose OpenRouter
+
+<Tip>
+OpenRouter is the best choice if you're in the US or EU and want the lowest possible latency at DeepSeek pricing. You give up DeepSeek's automatic context caching, but the lower round-trip time often compensates in interactive sessions.
+</Tip>
+
+- **You're in the US or EU** — OpenRouter's US infrastructure cuts latency compared to DeepSeek's China-based servers.
+- **You want DeepSeek pricing without China routing** — same $0.44/M input, $0.87/M output with a closer API endpoint.
+- **Speed matters more than caching savings** — for short-to-medium sessions, latency reduction is more noticeable than caching discounts.
+
+For long sessions with heavy file context reuse, DeepSeek direct's automatic context caching at $0.004/M cache hits may save more money than the latency improvement is worth. Run `deepclaude --benchmark` to measure actual latency from your location before deciding.
